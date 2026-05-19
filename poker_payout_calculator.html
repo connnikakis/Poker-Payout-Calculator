@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GOGC Poker — Payout Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --felt:       #0a1f14;
+    --felt-mid:   #0d2a1a;
+    --felt-light: #133524;
+    --gold:       #c9a84c;
+    --gold-light: #e8c96a;
+    --gold-glow:  #c9a84c33;
+    --cream:      #f5ead8;
+    --red:        #b03030;
+    --chip-1:     #c9a84c;
+    --chip-2:     #c0c0c0;
+    --chip-3:     #b87333;
+    --chip-4:     #4a90d9;
+    --chip-5:     #56a05a;
+    --text-dim:   #7a9e88;
+    --border:     #1e4a2e;
+    --glow: 0 0 30px #c9a84c22;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--felt);
+    color: var(--cream);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Felt texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      repeating-linear-gradient(45deg, transparent, transparent 2px, rgba(255,255,255,0.012) 2px, rgba(255,255,255,0.012) 4px),
+      repeating-linear-gradient(-45deg, transparent, transparent 2px, rgba(255,255,255,0.008) 2px, rgba(255,255,255,0.008) 4px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Decorative table oval */
+  .table-oval {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 130vw;
+    height: 130vw;
+    max-width: 1200px;
+    max-height: 1200px;
+    border-radius: 50%;
+    border: 3px solid #1e4a2e;
+    box-shadow: inset 0 0 120px #0a1f14, 0 0 80px #0a1f1480;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.5;
+  }
+
+  .wrapper {
+    position: relative;
+    z-index: 1;
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 32px 20px 60px;
+  }
+
+  /* ── Header ── */
+  header {
+    text-align: center;
+    margin-bottom: 36px;
+  }
+
+  .suit-row {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    margin-bottom: 10px;
+    font-size: 1.4em;
+    opacity: 0.7;
+  }
+  .suit-row span { animation: suitPulse 3s ease-in-out infinite; }
+  .suit-row span:nth-child(2) { animation-delay: 0.6s; }
+  .suit-row span:nth-child(3) { animation-delay: 1.2s; }
+  .suit-row span:nth-child(4) { animation-delay: 1.8s; }
+  @keyframes suitPulse { 0%,100%{opacity:0.5;transform:scale(1)} 50%{opacity:1;transform:scale(1.15)} }
+
+  h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.8em, 5vw, 3em);
+    font-weight: 900;
+    color: var(--gold);
+    letter-spacing: 2px;
+    text-shadow: 0 2px 20px var(--gold-glow);
+    line-height: 1.1;
+  }
+  .subtitle {
+    margin-top: 6px;
+    font-size: 0.78em;
+    color: var(--text-dim);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* ── Input Panel ── */
+  .input-panel {
+    background: var(--felt-mid);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px 28px 24px;
+    margin-bottom: 28px;
+    box-shadow: var(--glow), inset 0 1px 0 #1e4a2e;
+  }
+
+  .input-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+    margin-bottom: 22px;
+  }
+  @media(max-width: 520px) { .input-grid { grid-template-columns: 1fr; } }
+
+  .field label {
+    display: block;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.68em;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+  }
+
+  .input-wrap {
+    position: relative;
+  }
+  .input-wrap .prefix {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--gold);
+    font-family: 'DM Mono', monospace;
+    font-size: 1em;
+    pointer-events: none;
+  }
+
+  input[type="number"] {
+    width: 100%;
+    background: var(--felt-light);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--cream);
+    font-family: 'DM Mono', monospace;
+    font-size: 1.3em;
+    font-weight: 500;
+    padding: 11px 14px 11px 28px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    -moz-appearance: textfield;
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
+  input[type="number"]:focus {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px var(--gold-glow);
+  }
+
+  .calc-btn {
+    width: 100%;
+    padding: 14px 28px;
+    background: linear-gradient(135deg, var(--gold) 0%, var(--gold-light) 50%, var(--gold) 100%);
+    background-size: 200% 100%;
+    border: none;
+    border-radius: 10px;
+    color: var(--felt);
+    font-family: 'Playfair Display', serif;
+    font-size: 1.05em;
+    font-weight: 700;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: background-position 0.3s, transform 0.1s, box-shadow 0.2s;
+    box-shadow: 0 4px 20px var(--gold-glow);
+  }
+  .calc-btn:hover {
+    background-position: 100% 0;
+    box-shadow: 0 6px 30px #c9a84c55;
+    transform: translateY(-1px);
+  }
+  .calc-btn:active { transform: translateY(0); }
+
+  /* ── Formula pill ── */
+  .formula-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--felt-light);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72em;
+    color: var(--text-dim);
+    margin-top: 16px;
+  }
+  .formula-pill .hi { color: var(--gold); }
+
+  /* ── Results ── */
+  .results {
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+  }
+  .results.visible { opacity: 1; transform: translateY(0); }
+
+  /* Pool summary */
+  .pool-summary {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 22px;
+  }
+  @media(max-width: 520px) { .pool-summary { grid-template-columns: repeat(2,1fr); } }
+
+  .pool-card {
+    background: var(--felt-mid);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 12px;
+    text-align: center;
+  }
+  .pool-card .label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62em;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+  .pool-card .value {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.4em;
+    color: var(--cream);
+    font-weight: 700;
+  }
+  .pool-card.highlight .value { color: var(--gold); }
+  .pool-card .value.red { color: #e06060; }
+
+  /* Payout table */
+  .payout-section {
+    background: var(--felt-mid);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: var(--glow);
+    margin-bottom: 22px;
+  }
+
+  .section-header {
+    background: var(--felt-light);
+    padding: 14px 22px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1em;
+    color: var(--gold);
+    letter-spacing: 1px;
+  }
+  .places-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7em;
+    background: var(--gold-glow);
+    border: 1px solid var(--gold);
+    color: var(--gold);
+    border-radius: 20px;
+    padding: 3px 12px;
+    letter-spacing: 1px;
+  }
+
+  .payout-row {
+    display: grid;
+    grid-template-columns: 56px 1fr 110px 80px;
+    align-items: center;
+    padding: 14px 22px;
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+    transition: background 0.15s;
+  }
+  .payout-row:last-child { border-bottom: none; }
+  .payout-row:hover { background: var(--felt-light); }
+
+  .chip {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Playfair Display', serif;
+    font-size: 0.85em;
+    font-weight: 700;
+    flex-shrink: 0;
+    border: 3px dashed rgba(255,255,255,0.2);
+    position: relative;
+  }
+  .chip::before {
+    content: '';
+    position: absolute;
+    inset: 3px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.2);
+  }
+  .chip span { position: relative; z-index: 1; }
+  .chip-1 { background: radial-gradient(circle at 35% 35%, #e8c96a, #c9a84c); color: var(--felt); }
+  .chip-2 { background: radial-gradient(circle at 35% 35%, #e0e0e0, #a0a0a0); color: #333; }
+  .chip-3 { background: radial-gradient(circle at 35% 35%, #d4956a, #b87333); color: var(--felt); }
+  .chip-4 { background: radial-gradient(circle at 35% 35%, #7ab8f5, #4a90d9); color: var(--felt); }
+  .chip-5 { background: radial-gradient(circle at 35% 35%, #7bc47f, #56a05a); color: var(--felt); }
+  .chip-6 { background: radial-gradient(circle at 35% 35%, #e084a0, #c06080); color: var(--felt); }
+  .chip-7 { background: radial-gradient(circle at 35% 35%, #b09be0, #8060c0); color: var(--felt); }
+  .chip-8 { background: radial-gradient(circle at 35% 35%, #f0a060, #c07040); color: var(--felt); }
+  .chip-9 { background: radial-gradient(circle at 35% 35%, #60c0c0, #3090a0); color: var(--felt); }
+
+  .place-name {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.78em;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  .bar-track {
+    background: var(--felt-light);
+    border-radius: 4px;
+    height: 8px;
+    overflow: hidden;
+    flex: 1;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.6s cubic-bezier(0.22,1,0.36,1);
+    width: 0;
+  }
+
+  .payout-amount {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.4em;
+    font-weight: 700;
+    text-align: right;
+    color: var(--cream);
+  }
+  .payout-pct {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.68em;
+    color: var(--text-dim);
+    text-align: right;
+  }
+
+  .place-info { display: flex; flex-direction: column; gap: 6px; }
+
+  /* Adjustment note */
+  .adj-note {
+    background: #1a3520;
+    border: 1px solid #2a5030;
+    border-radius: 10px;
+    padding: 14px 18px;
+    font-size: 0.78em;
+    color: var(--text-dim);
+    line-height: 1.6;
+    margin-bottom: 20px;
+  }
+  .adj-note strong { color: var(--cream); }
+
+  /* Food range note */
+  .food-range {
+    display: flex;
+    gap: 12px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+  }
+  .food-tag {
+    background: var(--felt-light);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72em;
+    color: var(--text-dim);
+  }
+  .food-tag span { color: var(--gold); font-weight: 500; }
+
+  /* Print button */
+  .print-btn {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text-dim);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.78em;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .print-btn:hover { border-color: var(--gold); color: var(--gold); background: var(--gold-glow); }
+
+  /* Error */
+  .error-msg {
+    background: #3a1010;
+    border: 1px solid #6a2020;
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-size: 0.82em;
+    color: #e08080;
+    margin-top: 12px;
+    display: none;
+  }
+  .error-msg.show { display: block; }
+
+  /* Print styles */
+  @media print {
+    body { background: white; color: #000; }
+    body::before, .table-oval { display: none; }
+    .input-panel, .print-btn { display: none; }
+    .pool-card { border: 1px solid #ccc; }
+    .results { opacity: 1; transform: none; }
+    .payout-section { border: 1px solid #ccc; }
+    header { color: #000; }
+    h1 { color: #8B6914; }
+  }
+</style>
+</head>
+<body>
+
+<div class="table-oval"></div>
+
+<div class="wrapper">
+
+  <header>
+    <div class="suit-row">
+      <span>♠</span><span>♥</span><span>♦</span><span>♣</span>
+    </div>
+    <h1>Poker Tournament<br>Payout Calculator</h1>
+    <p class="subtitle">GOGC Championship Series</p>
+  </header>
+
+  <!-- INPUT PANEL -->
+  <div class="input-panel">
+    <div class="input-grid">
+      <div class="field">
+        <label>Number of Players</label>
+        <div class="input-wrap">
+          <span class="prefix" style="color:var(--text-dim);font-size:0.85em">#</span>
+          <input type="number" id="numPlayers" min="2" max="50" value="16" placeholder="16">
+        </div>
+      </div>
+      <div class="field">
+        <label>Buy-In Cost</label>
+        <div class="input-wrap">
+          <span class="prefix">$</span>
+          <input type="number" id="buyIn" min="1" max="10000" value="80" placeholder="80">
+        </div>
+      </div>
+      <div class="field">
+        <label>Food Cost</label>
+        <div class="input-wrap">
+          <span class="prefix">$</span>
+          <input type="number" id="foodCost" min="0" max="10000" value="100" placeholder="100">
+        </div>
+      </div>
+    </div>
+
+    <button class="calc-btn" onclick="calculate()">Calculate Payouts ♠</button>
+
+    <div class="formula-pill">
+      <span>Formula:</span>
+      <span class="hi">Places Paid = ⌊Players ÷ 3⌋ + 1</span>
+      <span>·</span>
+      <span class="hi">Net Pool = (Players × Buy-In) − Food</span>
+    </div>
+
+    <div class="error-msg" id="errorMsg"></div>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="results" id="results">
+
+    <div class="pool-summary" id="poolSummary"></div>
+
+    <div class="payout-section" id="payoutSection">
+      <div class="section-header">
+        <div class="section-title">Prize Payouts</div>
+        <div class="places-badge" id="placesBadge"></div>
+      </div>
+      <div id="payoutRows"></div>
+    </div>
+
+    <div class="adj-note" id="adjNote"></div>
+
+    <button class="print-btn" onclick="window.print()">⎙ &nbsp; Print / Save as PDF</button>
+
+  </div>
+
+</div>
+
+<script>
+const placeNames  = ['1st Place','2nd Place','3rd Place','4th Place','5th Place','6th Place','7th Place','8th Place','9th Place','10th Place'];
+const placeShort  = ['1st','2nd','3rd','4th','5th','6th','7th','8th','9th','10th'];
+const chipClasses = ['chip-1','chip-2','chip-3','chip-4','chip-5','chip-6','chip-7','chip-8','chip-9','chip-4'];
+const barColors   = ['#c9a84c','#a0a0a0','#b87333','#4a90d9','#56a05a','#c06080','#8060c0','#c07040','#3090a0','#4a90d9'];
+
+// Percentage allocations by number of places paid (calibrated to GOGC historical data)
+const PCT_MAP = {
+  2:  [62, 38],
+  3:  [45, 32, 23],
+  4:  [40, 28, 20, 12],
+  5:  [36, 25, 18, 13, 8],
+  6:  [32, 22, 16, 12, 10, 8],
+  7:  [29, 20, 15, 12, 10, 8, 6],
+  8:  [26, 19, 14, 12, 10, 9, 7, 3],
+  9:  [24, 17, 13, 11, 10, 9, 7, 5, 4],
+  10: [22, 16, 12, 10, 10, 8, 7, 6, 5, 4],
+};
+
+function roundTo10(v) { return Math.round(v / 10) * 10; }
+function roundTo5(v)  { return Math.round(v / 5)  * 5;  }
+
+function calcPayouts(nPlayers, buyIn, food) {
+  const pool     = nPlayers * buyIn;
+  const net      = pool - food;
+  const places   = Math.floor(nPlayers / 3) + 1;
+  const clampedP = Math.min(places, 10);
+
+  // Get pct allocation — if more players than mapped, use 10-place ratios
+  let pcts = PCT_MAP[clampedP] ? [...PCT_MAP[clampedP]] : [...PCT_MAP[10]];
+  while (pcts.length < clampedP) pcts.push(3);
+  pcts = pcts.slice(0, clampedP);
+
+  // Calculate and round each to nearest $10
+  let amounts = pcts.map(p => roundTo10(p / 100 * net));
+
+  // Fix rounding difference — adjust 1st place
+  let diff = net - amounts.reduce((a,b) => a+b, 0);
+  amounts[0] += diff;
+
+  // Ensure 1st place is at least a $5 multiple
+  if (amounts[0] % 5 !== 0) {
+    const adj = roundTo5(amounts[0]) - amounts[0];
+    amounts[0] += adj;
+    amounts[amounts.length - 1] -= adj;
+  }
+
+  return { pool, net, places: clampedP, pcts, amounts };
+}
+
+function currency(n) {
+  return '$' + n.toLocaleString('en-AU');
+}
+
+function ordinal(n) {
+  const s = ['th','st','nd','rd'];
+  const v = n % 100;
+  return n + (s[(v-20)%10] || s[v] || s[0]);
+}
+
+function calculate() {
+  const nPlayers = parseInt(document.getElementById('numPlayers').value);
+  const buyIn    = parseFloat(document.getElementById('buyIn').value);
+  const food     = parseFloat(document.getElementById('foodCost').value);
+  const errEl    = document.getElementById('errorMsg');
+
+  // Validation
+  errEl.classList.remove('show');
+  if (!nPlayers || nPlayers < 2) {
+    errEl.textContent = 'Please enter at least 2 players.';
+    errEl.classList.add('show'); return;
+  }
+  if (!buyIn || buyIn <= 0) {
+    errEl.textContent = 'Please enter a valid buy-in amount.';
+    errEl.classList.add('show'); return;
+  }
+  if (food < 0) {
+    errEl.textContent = 'Food cost cannot be negative.';
+    errEl.classList.add('show'); return;
+  }
+  const testPool = nPlayers * buyIn;
+  if (food >= testPool) {
+    errEl.textContent = 'Food cost cannot equal or exceed the total prize pool!';
+    errEl.classList.add('show'); return;
+  }
+
+  const { pool, net, places, pcts, amounts } = calcPayouts(nPlayers, buyIn, food);
+
+  // Pool summary cards
+  const summaryEl = document.getElementById('poolSummary');
+  summaryEl.innerHTML = `
+    <div class="pool-card">
+      <div class="label">Players</div>
+      <div class="value">${nPlayers}</div>
+    </div>
+    <div class="pool-card">
+      <div class="label">Prize Pool</div>
+      <div class="value">${currency(pool)}</div>
+    </div>
+    <div class="pool-card">
+      <div class="label">Food Cost</div>
+      <div class="value red">${currency(food)}</div>
+    </div>
+    <div class="pool-card highlight">
+      <div class="label">Net Pool</div>
+      <div class="value">${currency(net)}</div>
+    </div>
+  `;
+
+  // Places badge
+  document.getElementById('placesBadge').textContent = `${places} PLACES PAID`;
+
+  // Payout rows
+  const rowsEl = document.getElementById('payoutRows');
+  rowsEl.innerHTML = '';
+  const maxAmt = amounts[0];
+
+  amounts.forEach((amt, i) => {
+    const pct    = Math.round(amt / net * 100);
+    const barPct = Math.round(amt / maxAmt * 100);
+
+    const row = document.createElement('div');
+    row.className = 'payout-row';
+    row.innerHTML = `
+      <div class="chip ${chipClasses[i]}"><span>${placeShort[i]}</span></div>
+      <div class="place-info">
+        <div class="place-name">${placeNames[i]}</div>
+        <div class="bar-track">
+          <div class="bar-fill" id="bar${i}" style="background:${barColors[i]};width:0%"></div>
+        </div>
+      </div>
+      <div style="text-align:right">
+        <div class="payout-amount">${currency(amt)}</div>
+        <div class="payout-pct">${pct}% of net</div>
+      </div>
+    `;
+    rowsEl.appendChild(row);
+
+    // Animate bar after render
+    setTimeout(() => {
+      const bar = document.getElementById('bar' + i);
+      if (bar) bar.style.width = barPct + '%';
+    }, 80 + i * 50);
+  });
+
+  // Adjustment note
+  const roi = Math.round((amounts[0] / buyIn - 1) * 100);
+  const bottomPay = amounts[amounts.length - 1];
+  const noteEl = document.getElementById('adjNote');
+  noteEl.innerHTML = `
+    <strong>Notes for this tournament:</strong><br>
+    1st place return is ${roi > 0 ? '+' + roi : roi}% on the ${currency(buyIn)} buy-in (${currency(amounts[0])} prize).
+    The minimum payout (${ordinal(places)} place) is ${currency(bottomPay)}.
+    Total prize money paid out: <strong style="color:var(--cream)">${currency(amounts.reduce((a,b)=>a+b,0))}</strong>.
+    <div class="food-range" style="margin-top:10px">
+      <div class="food-tag">If food costs <span>${currency(food - 20)}</span> → add <span>+$20</span> to 1st place</div>
+      <div class="food-tag">If food costs <span>${currency(food + 20)}</span> → reduce 1st by <span>-$20</span></div>
+    </div>
+  `;
+
+  // Show results
+  const resultsEl = document.getElementById('results');
+  resultsEl.classList.add('visible');
+  resultsEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// Auto-calculate on load and on Enter key
+window.addEventListener('load', () => calculate());
+document.querySelectorAll('input').forEach(input => {
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') calculate(); });
+  input.addEventListener('input', () => {
+    // Auto-recalculate after a short delay while typing
+    clearTimeout(input._timer);
+    input._timer = setTimeout(calculate, 500);
+  });
+});
+</script>
+</body>
+</html>
